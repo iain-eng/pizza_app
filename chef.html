@@ -1584,11 +1584,14 @@
     function defaultGridCopy() { return (slots || []).map(s => ({ id: s.id, time: s.time, capacity: s.capacity })); }
 
     function renderPerDateGrid() {
+      // Capture the dropdown's current choice BEFORE rebuilding its options,
+      // otherwise repopulating resets the selection back to the stored date and
+      // the user can never switch dates.
+      const sel = document.getElementById('pd-date-select');
+      if (sel && sel.value) pdSelectedDate = sel.value;
       populatePdDateSelect();
       const area = document.getElementById('pd-grid-area');
       if (!area) return;
-      const sel = document.getElementById('pd-date-select');
-      pdSelectedDate = sel ? sel.value : '';
       const sd = pdSelectedDate;
       const entry = pdEntry(sd);
       if (!sd || !entry) { area.innerHTML = ''; return; }
