@@ -322,10 +322,25 @@
             <h2 style="margin:0;border:none;">Time Slots</h2>
             <button class="primary" onclick="openAddSlot()">+ Add Slot</button>
           </div>
+          <p style="font-size:0.85rem;color:var(--ink-light);margin-bottom:1rem;">This is the <strong>default grid</strong>. Every service date uses it unless you give that date its own grid in Per-Date Grids below. Current and Remaining here are combined across all dates; live per-date availability is in the order tabs.</p>
           <table>
             <thead><tr><th>Time</th><th>Capacity</th><th>Current Orders</th><th>Remaining</th><th>Actions</th></tr></thead>
             <tbody id="slots-list"></tbody>
           </table>
+        </div>
+
+        <!-- Per-Date Grids (template + override) -->
+        <div class="card">
+          <h2>Per-Date Grids</h2>
+          <div class="info-box">
+            <h4>Give a service date its own times and capacities</h4>
+            <p>By default every date uses the grid above. Pick a date and switch on a custom grid to set different pickup times or capacities for that date only. The default grid is never changed.</p>
+          </div>
+          <div class="form-group" style="max-width:420px;">
+            <label>Service date</label>
+            <select id="pd-date-select" onchange="renderPerDateGrid()"></select>
+          </div>
+          <div id="pd-grid-area"></div>
         </div>
 
         <!-- Per-item limits (shown in per-item mode) -->
@@ -649,6 +664,7 @@
       createServiceDateTabs();
       renderStats(); renderPizzaBreakdown(); renderOverview();
       renderOrders(); renderMenu(); renderSlots(); renderExtras();
+      renderPerDateGrid();
       renderCapacityModeToggle(); renderServiceView();
       populateArchiveOptions();
       setInterval(async () => {
@@ -1544,6 +1560,130 @@
       } catch (error) { alert('Failed to delete slot'); }
     }
 
+    // ============= PER-DATE GRIDS (template + override) =============
+    let pdSelectedDate = '';
+
+    function populatePdDateSelect() {
+      const sel = document.getElementById('pd-date-select');
+      if (!sel) return;
+      const dates = (settings.serviceSchedule || []).slice().sort((a, b) => new Date(a.serviceDate) - new Date(b.serviceDate));
+      if (dates.length === 0) {
+        sel.innerHTML = '<option value="">No service dates yet — add them in the schedule above</option>';
+        pdSelectedDate = '';
+        return;
+      }
+      sel.innerHTML = dates.map(d => {
+        const label = new Date(d.serviceDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+        return `<option value="${d.serviceDate}">${label}${d.useCustomSlots ? ' (custom)' : ''}</option>`;
+      }).join('');
+      if (!pdSelectedDate || !dates.some(d => d.serviceDate === pdSelectedDate)) pdSelectedDate = dates[0].serviceDate;
+      sel.value = pdSelectedDate;
+    }
+
+    function pdEntry(sd) { return (settings.serviceSchedule || []).find(s => s.serviceDate === sd); }
+    function defaultGridCopy() { return (slots || []).map(s => ({ id: s.id, time: s.time, capacity: s.capacity })); }
+
+    function renderPerDateGrid() {
+      populatePdDateSelect();
+      const area = document.getElementById('pd-grid-area');
+      if (!area) return;
+      const sel = document.getElementById('pd-date-select');
+      pdSelectedDate = sel ? sel.value : '';
+      const sd = pdSelectedDate;
+      const entry = pdEntry(sd);
+      if (!sd || !entry) { area.innerHTML = ''; return; }
+
+      if (!entry.useCustomSlots) {
+        area.innerHTML = `<p style="color:var(--ink-faint);font-size:0.9rem;margin-bottom:1rem;">This date uses the default grid.</p>
+          <button class="primary" onclick="enableCustomGrid('${sd}')">Use a custom grid for this date</button>`;
+        return;
+      }
+
+      const grid = (Array.isArray(entry.slots) ? entry.slots : []).slice().sort((a, b) => a.time.localeCompare(b.time));
+      const rows = grid.map(s => `
+        <div style="display:flex;gap:0.75rem;align-items:center;margin-bottom:0.5rem;flex-wrap:wrap;">
+          <input type="time" value="${s.time}" onchange="updatePdSlot('${sd}','${s.id}','time',this.value)" style="padding:0.5rem;border:1px solid var(--stone-dark);border-radius:3px;font-family:inherit;">
+          <input type="number" min="1" value="${s.capacity}" onchange="updatePdSlot('${sd}','${s.id}','capacity',this.value)" style="width:90px;padding:0.5rem;border:1px solid var(--stone-dark);border-radius:3px;font-family:inherit;">
+          <span style="font-size:0.8rem;color:var(--ink-faint);">capacity</span>
+          <button class="small danger" onclick="removePdSlot('${sd}','${s.id}')">Remove</button>
+        </div>`).join('');
+
+      area.innerHTML = `
+        ${rows || '<p style="color:var(--ink-faint);font-size:0.9rem;margin-bottom:0.5rem;">No slots yet for this date.</p>'}
+        <div style="display:flex;gap:0.5rem;margin:1rem 0;flex-wrap:wrap;">
+          <button class="small secondary" onclick="addPdSlot('${sd}')">+ Add slot</button>
+          <button class="small secondary" onclick="copyDefaultToDate('${sd}')">Copy default grid</button>
+        </div>
+        <div class="button-group">
+          <button class="primary" onclick="savePerDateGrids()">Save grid for this date</button>
+          <button class="danger" onclick="revertDateGrid('${sd}')">Revert to default grid</button>
+        </div>
+        <div id="pd-grid-msg" style="margin-top:0.75rem;"></div>`;
+    }
+
+    function enableCustomGrid(sd) {
+      const e = pdEntry(sd); if (!e) return;
+      e.useCustomSlots = true;
+      if (!Array.isArray(e.slots) || e.slots.length === 0) e.slots = defaultGridCopy();
+      renderPerDateGrid();
+    }
+
+    function copyDefaultToDate(sd) {
+      const e = pdEntry(sd); if (!e) return;
+      if (!confirm('Replace this date\'s grid with a copy of the default grid?')) return;
+      e.slots = defaultGridCopy();
+      renderPerDateGrid();
+    }
+
+    function addPdSlot(sd) {
+      const e = pdEntry(sd); if (!e) return;
+      if (!Array.isArray(e.slots)) e.slots = [];
+      e.slots.push({ id: 'd' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 100), time: '17:00', capacity: 8 });
+      renderPerDateGrid();
+    }
+
+    function updatePdSlot(sd, id, field, value) {
+      const e = pdEntry(sd); if (!e || !Array.isArray(e.slots)) return;
+      const slot = e.slots.find(s => s.id === id); if (!slot) return;
+      slot[field] = field === 'capacity' ? (parseInt(value) || 1) : value;
+    }
+
+    function removePdSlot(sd, id) {
+      const hasOrders = orders.some(o => o.serviceDate === sd && o.slotId === id && o.status !== 'cancelled');
+      if (hasOrders) { alert('That slot has orders for this date. Move or cancel them before removing it.'); return; }
+      const e = pdEntry(sd); if (!e || !Array.isArray(e.slots)) return;
+      e.slots = e.slots.filter(s => s.id !== id);
+      renderPerDateGrid();
+    }
+
+    function revertDateGrid(sd) {
+      if (!confirm('Revert this date to the default grid? Its custom times and capacities will be discarded.')) return;
+      const defaultIds = new Set((slots || []).map(s => s.id));
+      const stranded = orders.some(o => o.serviceDate === sd && o.status !== 'cancelled' && !defaultIds.has(o.slotId));
+      if (stranded) { alert('This date has orders in slots the default grid does not contain. Move or cancel them first.'); return; }
+      const e = pdEntry(sd); if (!e) return;
+      e.useCustomSlots = false;
+      savePerDateGrids();
+    }
+
+    async function savePerDateGrids() {
+      try {
+        const res = await fetch(`${API_URL}/settings`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serviceSchedule: settings.serviceSchedule })
+        });
+        if (!res.ok) throw new Error('save failed');
+        settings = await res.json();
+        renderPerDateGrid();
+        createServiceDateTabs();
+        const m = document.getElementById('pd-grid-msg');
+        if (m) m.innerHTML = '<div style="background:#c6f6d5;color:#22543d;padding:0.5rem 0.75rem;border-radius:4px;font-size:0.85rem;font-weight:500;">Saved.</div>';
+      } catch (e) {
+        const m = document.getElementById('pd-grid-msg');
+        if (m) m.innerHTML = '<div style="background:#fed7d7;color:#742a2a;padding:0.5rem 0.75rem;border-radius:4px;font-size:0.85rem;font-weight:500;">Failed to save.</div>';
+      }
+    }
+
     function switchTab(tab) {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -2003,15 +2143,21 @@
       setTimeout(() => renderManageOrderUI(order), 200);
     }
 
-    function renderManageOrderUI(order) {
-      const availableSlots = slots.filter(s => {
+    async function renderManageOrderUI(order) {
+      // Use THIS order's service-date grid and the server's per-date availability,
+      // so moving during overlapping services shows the right spaces for this date.
+      let dateSlots;
+      try {
+        const q = order.serviceDate ? `?serviceDate=${encodeURIComponent(order.serviceDate)}` : '';
+        dateSlots = await (await fetch(`${API_URL}/slots${q}`, { cache: 'no-store' })).json();
+      } catch (e) { dateSlots = slots; }
+
+      const availableSlots = dateSlots.filter(s => {
         if (s.id === order.slotId) return true;
-        const currentOrders = orders.filter(o => o.slotId === s.id && o.status !== 'cancelled' && o.id !== order.id)
-          .reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
-        return currentOrders < s.capacity;
+        return s.remaining > 0;
       }).sort((a, b) => a.time.localeCompare(b.time));
 
-      const currentSlot = slots.find(s => s.id === order.slotId);
+      const currentSlot = dateSlots.find(s => s.id === order.slotId);
       manageOrderState = { order, targetSlotId: order.slotId, itemMoves: {}, action: null };
 
       const itemsHtml = order.items.map((item, idx) => {
@@ -2034,11 +2180,8 @@
       }).join('');
 
       const slotOptions = availableSlots.map(s => {
-        const slotOrders = orders.filter(o => o.slotId === s.id && o.status !== 'cancelled' && o.id !== order.id)
-          .reduce((sum, o) => sum + o.items.reduce((si, i) => si + i.quantity, 0), 0);
-        const remaining = s.capacity - slotOrders;
         const isCurrent = s.id === order.slotId;
-        return `<option value="${s.id}" ${isCurrent ? 'selected' : ''}>${s.time} — ${isCurrent ? 'current slot' : `${remaining} remaining`}</option>`;
+        return `<option value="${s.id}" ${isCurrent ? 'selected' : ''}>${s.time} — ${isCurrent ? 'current slot' : `${s.remaining} remaining`}</option>`;
       }).join('');
 
       document.getElementById('manage-order-content').innerHTML = `
