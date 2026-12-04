@@ -458,6 +458,21 @@ const getCapacityMode = () => {
   return settings.capacityMode || "total";
 };
 
+// Template-plus-override slot resolution.
+// A service date uses its own grid only when it has opted in (useCustomSlots)
+// and actually defines slots; otherwise it falls back to the default template
+// in SLOTS_FILE. Passing no date (or a date with no custom grid) returns the template.
+const getSlotsForDate = (serviceDate) => {
+  if (serviceDate) {
+    const settings = readJSON(SETTINGS_FILE);
+    const sched = (settings.serviceSchedule || []).find(s => s.serviceDate === serviceDate);
+    if (sched && sched.useCustomSlots && Array.isArray(sched.slots) && sched.slots.length > 0) {
+      return sched.slots;
+    }
+  }
+  return readJSON(SLOTS_FILE);
+};
+
 const calculateModificationPrice = (modifications) => {
   if (!modifications || modifications.length === 0) return 0;
   const extras = getExtras();
@@ -467,18 +482,23 @@ const calculateModificationPrice = (modifications) => {
   }, 0);
 };
 
-const getSlotOrderCount = (slotId) => {
+// When serviceDate is undefined, count across all dates (legacy callers).
+// When a date (or null) is given, scope strictly to orders for that same date.
+const sameServiceDate = (orderServiceDate, serviceDate) =>
+  serviceDate === undefined || (orderServiceDate || null) === (serviceDate || null);
+
+const getSlotOrderCount = (slotId, serviceDate) => {
   const orders = readJSON(ORDERS_FILE);
   return orders
-    .filter(order => order.slotId === slotId && order.status !== "cancelled")
+    .filter(order => order.slotId === slotId && order.status !== "cancelled" && sameServiceDate(order.serviceDate, serviceDate))
     .reduce((total, order) => total + order.items.reduce((sum, item) => sum + item.quantity, 0), 0);
 };
 
-const getSlotItemCounts = (slotId) => {
+const getSlotItemCounts = (slotId, serviceDate) => {
   const orders = readJSON(ORDERS_FILE);
   const counts = {};
   orders
-    .filter(order => order.slotId === slotId && order.status !== "cancelled")
+    .filter(order => order.slotId === slotId && order.status !== "cancelled" && sameServiceDate(order.serviceDate, serviceDate))
     .forEach(order => {
       order.items.forEach(item => {
         counts[item.menuId] = (counts[item.menuId] || 0) + item.quantity;
@@ -571,13 +591,14 @@ app.delete("/api/extras/:id", (req, res) => {
 
 // ============= SLOT ROUTES =============
 app.get("/api/slots", (req, res) => {
-  const slots = readJSON(SLOTS_FILE);
+  const serviceDate = req.query.serviceDate;
+  const slots = getSlotsForDate(serviceDate);
   const menu = readJSON(MENU_FILE);
   const capacityMode = getCapacityMode();
 
   const slotsWithAvailability = slots.map(slot => {
-    const totalOrdered = getSlotOrderCount(slot.id);
-    const itemCounts = getSlotItemCounts(slot.id);
+    const totalOrdered = getSlotOrderCount(slot.id, serviceDate);
+    const itemCounts = getSlotItemCounts(slot.id, serviceDate);
 
     const itemAvailability = {};
     menu.forEach(item => {
@@ -638,10 +659,19 @@ app.delete("/api/slots/:id", (req, res) => {
 // ============= ORDER ROUTES =============
 app.get("/api/orders", (req, res) => {
   const orders = readJSON(ORDERS_FILE);
-  const slots = readJSON(SLOTS_FILE);
+  const template = readJSON(SLOTS_FILE);
+  const settings = readJSON(SETTINGS_FILE);
+  const schedule = settings.serviceSchedule || [];
+  const slotsForDate = (sd) => {
+    if (sd) {
+      const s = schedule.find(x => x.serviceDate === sd);
+      if (s && s.useCustomSlots && Array.isArray(s.slots) && s.slots.length > 0) return s.slots;
+    }
+    return template;
+  };
   const menu = readJSON(MENU_FILE);
   const enrichedOrders = orders.map(order => {
-    const slot = slots.find(s => s.id === order.slotId);
+    const slot = slotsForDate(order.serviceDate).find(s => s.id === order.slotId);
     const items = order.items.map(item => {
       const menuItem = menu.find(m => m.id === item.menuId);
       return { ...item, name: menuItem ? menuItem.name : "Unknown Item" };
@@ -656,7 +686,8 @@ app.post("/api/orders", (req, res) => {
   if (!slotId || !items || items.length === 0) return res.status(400).json({ error: "Invalid order data" });
   if (!customer || !customer.name || !customer.email) return res.status(400).json({ error: "Customer name and email required" });
 
-  const slots = readJSON(SLOTS_FILE);
+  const serviceDate = req.body.serviceDate;
+  const slots = getSlotsForDate(serviceDate);
   const slot = slots.find(s => s.id === slotId);
   if (!slot) return res.status(404).json({ error: "Slot not found" });
 
@@ -664,13 +695,13 @@ app.post("/api/orders", (req, res) => {
   const menu = readJSON(MENU_FILE);
 
   if (capacityMode === "total") {
-    const currentOrders = getSlotOrderCount(slotId);
+    const currentOrders = getSlotOrderCount(slotId, serviceDate);
     const newOrderCount = items.reduce((sum, item) => sum + item.quantity, 0);
     if (currentOrders + newOrderCount > slot.capacity) {
       return res.status(400).json({ error: "Not enough capacity", remaining: slot.capacity - currentOrders, requested: newOrderCount });
     }
   } else {
-    const itemCounts = getSlotItemCounts(slotId);
+    const itemCounts = getSlotItemCounts(slotId, serviceDate);
     for (const item of items) {
       const menuItem = menu.find(m => m.id === item.menuId);
       if (!menuItem) return res.status(404).json({ error: "Menu item not found" });
@@ -800,7 +831,6 @@ app.post("/api/orders/:id/move", (req, res) => {
   }
 
   const orders = readJSON(ORDERS_FILE);
-  const slots = readJSON(SLOTS_FILE);
   const menu = readJSON(MENU_FILE);
   const settings = readJSON(SETTINGS_FILE);
 
@@ -808,52 +838,56 @@ app.post("/api/orders/:id/move", (req, res) => {
   if (orderIndex === -1) return res.status(404).json({ error: "Order not found" });
 
   const order = orders[orderIndex];
+  const slots = getSlotsForDate(order.serviceDate);
   const targetSlot = slots.find(s => s.id === targetSlotId);
   if (!targetSlot) return res.status(404).json({ error: "Target slot not found" });
 
   // Check capacity on target slot
   const totalToMove = itemsToMove.reduce((sum, i) => sum + i.quantity, 0);
   const currentInTarget = orders
-    .filter(o => o.slotId === targetSlotId && o.status !== 'cancelled' && o.id !== order.id)
+    .filter(o => o.slotId === targetSlotId && o.status !== 'cancelled' && o.id !== order.id && (o.serviceDate || null) === (order.serviceDate || null))
     .reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
   if (currentInTarget + totalToMove > targetSlot.capacity) {
     return res.status(400).json({ error: `Not enough capacity in ${targetSlot.time} slot. Only ${targetSlot.capacity - currentInTarget} spaces available.` });
   }
 
-  // Calculate prices for moved items
-  const extras = settings.extras || [];
-  const enrichedItemsToMove = itemsToMove.map(item => {
-    const menuItem = menu.find(m => m.id === item.menuId);
-    if (!menuItem) throw new Error(`Menu item not found: ${item.menuId}`);
-    const modPrice = (item.modifications || []).reduce((sum, modName) => {
-      const extra = extras.find(e => e.name === modName);
-      return sum + (extra ? extra.price : 0);
-    }, 0);
-    const price = menuItem.price + modPrice;
-    return {
-      menuId: item.menuId,
-      name: menuItem.name,
-      quantity: item.quantity,
-      basePrice: menuItem.price,
-      modPrice,
-      price,
-      modifications: item.modifications || [],
-      pizzaComments: item.pizzaComments || ''
-    };
+  // Split the requested units out of the order, matching on item + modifications +
+  // comments. Orders store one line per pizza, so moving "2 of 4 identical" must
+  // remove exactly 2 matching units across those lines, never subtract 2 from each
+  // line (which previously zeroed every line and deleted the remainder).
+  const moveSig = (menuId, mods, comments) =>
+    menuId + '|' + JSON.stringify([...(mods || [])].sort()) + '|' + (comments || '');
+
+  const toRemove = {};
+  itemsToMove.forEach(m => {
+    const key = moveSig(m.menuId, m.modifications, m.pizzaComments);
+    toRemove[key] = (toRemove[key] || 0) + (parseInt(m.quantity) || 0);
   });
 
-  const movedTotal = enrichedItemsToMove.reduce((sum, i) => sum + i.price * i.quantity, 0);
-
-  // Reduce quantities on original order
+  const movedItems = [];
   const remainingItems = [];
-  order.items.forEach(origItem => {
-    const moveItem = itemsToMove.find(m => m.menuId === origItem.menuId);
-    const moveQty = moveItem ? moveItem.quantity : 0;
-    const remainQty = origItem.quantity - moveQty;
-    if (remainQty > 0) {
-      remainingItems.push({ ...origItem, quantity: remainQty });
+  order.items.forEach(line => {
+    const key = moveSig(line.menuId, line.modifications, line.pizzaComments);
+    let take = 0;
+    if (toRemove[key] > 0) {
+      take = Math.min(line.quantity, toRemove[key]);
+      toRemove[key] -= take;
     }
+    if (take > 0) movedItems.push({ ...line, quantity: take });
+    const keep = line.quantity - take;
+    if (keep > 0) remainingItems.push({ ...line, quantity: keep });
   });
+
+  if (movedItems.length === 0) {
+    return res.status(400).json({ error: "None of the selected items were found on this order." });
+  }
+
+  const movedTotal = movedItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+
+  // Keep the two halves linked as a split pair on the dashboard
+  if (remainingItems.length > 0 && !order.groupId) {
+    order.groupId = Date.now().toString() + "g";
+  }
 
   // Update or cancel original order
   if (remainingItems.length === 0) {
@@ -870,7 +904,7 @@ app.post("/api/orders/:id/move", (req, res) => {
     id: Date.now().toString(),
     groupId: order.groupId || null,
     slotId: targetSlotId,
-    items: enrichedItemsToMove,
+    items: movedItems,
     customer: order.customer,
     comments: order.comments || '',
     total: movedTotal,
