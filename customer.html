@@ -14,7 +14,907 @@
     :root {
       --cream:         #faf8f4;
       --warm-white:    #ffffff;
+      --stone:         #e8e2d9;<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Pizza</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { overflow-y: scroll; -webkit-overflow-scrolling: touch; }
+
+    :root {
+      --cream:         #faf8f4;
+      --warm-white:    #ffffff;
       --stone:         #e8e2d9;
+      --stone-dark:    #d4ccbf;
+      --ink:           #1c1917;
+      --ink-light:     #57534e;
+      --ink-faint:     #a8a29e;
+      --terracotta:    #c2714f;
+      --terra-light:   #f0e6e0;
+      --serif:         'Playfair Display', Georgia, serif;
+      --sans:          'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body { font-family: var(--sans); background: var(--cream); color: var(--ink); min-height: 100vh; padding-bottom: 120px; }
+
+    .site-header { background: var(--warm-white); border-bottom: 1px solid var(--stone); padding: 2.5rem 1.5rem 2rem; text-align: center; }
+    .site-header h1 { font-family: var(--serif); font-size: 2.75rem; font-weight: 700; color: var(--ink); letter-spacing: -0.5px; line-height: 1.1; margin-bottom: 0.5rem; }
+    .site-header .subtitle { font-family: var(--serif); font-style: italic; font-size: 1.1rem; color: var(--ink-light); }
+
+    .container { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    .step-indicator { display: flex; justify-content: center; align-items: center; margin-bottom: 2.5rem; }
+    .step { display: flex; align-items: center; gap: 0.625rem; color: var(--ink-faint); font-size: 0.85rem; font-weight: 500; }
+    .step.active { color: var(--ink); }
+    .step.completed { color: var(--terracotta); }
+    .step-number { width: 28px; height: 28px; border: 1.5px solid currentColor; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; flex-shrink: 0; }
+    .step.completed .step-number { background: var(--terracotta) !important; border-color: var(--terracotta); color: #ffffff !important; }
+    .step-divider { width: 40px; height: 1px; background: var(--stone-dark); margin: 0 0.5rem; }
+
+    h2 { font-family: var(--serif); font-size: 1.75rem; font-weight: 700; color: var(--ink); margin-bottom: 1.25rem; letter-spacing: -0.3px; }
+
+    .card { background: var(--warm-white); border: 1px solid var(--stone); border-radius: 4px; padding: 2rem; margin-bottom: 1.5rem; }
+
+    .menu-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .pizza-card { border: 1px solid var(--stone); border-radius: 4px; padding: 1.25rem; text-align: center; background: var(--warm-white); }
+    .pizza-image { width: 100%; height: 140px; object-fit: cover; margin-bottom: 0.875rem; background: var(--stone); border-radius: 2px; }
+    .pizza-card h3 { font-family: var(--serif); color: var(--ink); font-size: 1.2rem; margin-bottom: 0.375rem; font-weight: 600; }
+    .pizza-card .description { color: var(--ink-light); font-size: 0.875rem; margin-bottom: 0.625rem; font-style: italic; font-family: var(--serif); }
+    .pizza-card .price { color: var(--terracotta); font-size: 1.25rem; font-weight: 600; }
+
+    .time-navigation { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; padding: 1rem 1.25rem; background: var(--warm-white); border: 1px solid var(--stone); border-radius: 4px; }
+    .time-nav-button { background: var(--ink); color: #ffffff; border: none; padding: 0.5rem 1.25rem; font-size: 0.9rem; cursor: pointer; font-weight: 500; font-family: var(--sans); border-radius: 3px; }
+    .time-nav-button:disabled { background: var(--stone); color: var(--ink-faint); cursor: not-allowed; opacity: 0.5; }
+    .current-time-range { font-family: var(--serif); color: var(--ink); font-size: 1.3rem; font-weight: 600; text-align: center; flex: 1; }
+
+    .time-slots-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .time-slot-card { background: var(--warm-white); border: 1px solid var(--stone); border-radius: 4px; padding: 1.5rem; position: relative; transition: border-color 0.15s; }
+    .time-slot-card:not(.full):hover { border-color: var(--stone-dark); }
+    .time-slot-card.full { opacity: 0.45; background: var(--cream); }
+    .slot-time { font-family: var(--serif); font-size: 2rem; font-weight: 700; color: var(--ink); margin-bottom: 0.375rem; text-align: center; }
+    .slot-capacity { text-align: center; font-size: 0.85rem; color: var(--ink-light); margin-bottom: 1rem; }
+    .slot-capacity.low { color: var(--terracotta); font-weight: 600; }
+    .slot-full { text-align: center; color: var(--ink-faint); font-size: 0.95rem; padding: 1rem 0; }
+
+    .pizza-selector { border-top: 1px solid var(--stone); padding-top: 1rem; }
+    .pizza-select-item { display: flex; justify-content: space-between; align-items: center; padding: 0.625rem 0.75rem; margin-bottom: 0.5rem; background: var(--cream); border: 1px solid var(--stone); border-radius: 3px; }
+    .pizza-select-item.item-unavailable { opacity: 0.5; }
+    .pizza-select-name { font-weight: 500; color: var(--ink); flex: 1; font-size: 0.875rem; }
+    .pizza-select-price { color: var(--terracotta); font-weight: 600; margin-right: 1rem; font-size: 0.875rem; }
+    .item-availability-note { font-size: 0.75rem; color: var(--terracotta); margin-top: 2px; }
+    .quantity-controls { display: flex; align-items: center; gap: 0.625rem; }
+    .quantity-controls button { background: var(--ink); color: #ffffff; border: none; width: 28px; height: 28px; font-size: 1rem; cursor: pointer; font-weight: 500; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-family: var(--sans); }
+    .quantity-controls button:disabled { background: var(--stone); color: var(--ink-faint); cursor: not-allowed; opacity: 0.5; }
+    .quantity-controls .qty { font-weight: 600; color: var(--ink); min-width: 22px; text-align: center; font-size: 0.9rem; }
+
+    .modifications-section { display: none; }
+    .modifications-section.show { display: block; }
+    .pizza-mod-item { background: var(--warm-white); border: 1px solid var(--stone); border-radius: 4px; padding: 1.5rem; margin-bottom: 1rem; }
+    .pizza-mod-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.875rem; border-bottom: 1px solid var(--stone); }
+    .pizza-mod-title { font-family: var(--serif); font-size: 1.15rem; font-weight: 600; color: var(--ink); }
+    .pizza-mod-slot { font-size: 0.85rem; color: var(--ink-faint); }
+    .checkbox-group { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-bottom: 1rem; }
+    .checkbox-group label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.5rem 0.875rem; background: var(--cream); border: 1px solid var(--stone); border-radius: 3px; transition: border-color 0.15s; font-size: 0.875rem; }
+    .checkbox-group label:hover { border-color: var(--ink); }
+    .checkbox-group input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--terracotta); }
+
+    .customer-form { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-group label { display: block; color: var(--ink); font-weight: 500; margin-bottom: 0.375rem; font-size: 0.875rem; }
+    .form-group input, .form-group textarea { width: 100%; padding: 0.75rem 0.875rem; border: 1px solid var(--stone-dark); border-radius: 3px; font-size: 0.9rem; transition: border-color 0.15s; font-family: var(--sans); background: var(--warm-white); color: var(--ink); }
+    .form-group textarea { resize: vertical; min-height: 80px; }
+    .form-group input:focus, .form-group textarea:focus { outline: none; border-color: var(--ink); }
+
+    .cart-summary { background: #1c1917; color: #ffffff; padding: 1.5rem; margin-bottom: 1.5rem; border-radius: 4px; }
+    .cart-summary h3 { font-family: var(--serif); margin-bottom: 1rem; font-size: 1.4rem; color: #ffffff; font-weight: 600; }
+    .cart-items { margin-bottom: 1rem; max-height: 300px; overflow-y: auto; }
+    .cart-item { display: flex; justify-content: space-between; padding: 0.625rem 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.9rem; color: #ffffff; }
+    .cart-total { font-family: var(--serif); font-size: 1.75rem; font-weight: 700; text-align: right; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.15); color: #ffffff; }
+
+    .button { width: 100%; padding: 1rem 1.5rem; background: var(--ink); color: #ffffff; border: none; border-radius: 3px; font-size: 0.95rem; font-weight: 600; cursor: pointer; font-family: var(--sans); letter-spacing: 0.3px; }
+    .button:disabled { background: var(--stone); color: var(--ink-faint); cursor: not-allowed; opacity: 0.5; }
+    .button.secondary { background: var(--warm-white); color: var(--ink); border: 1px solid var(--stone-dark); }
+
+    .error { background: #fef2f2; color: #991b1b; padding: 1rem; margin-bottom: 1.5rem; border: 1px solid #fecaca; border-left: 3px solid #ef4444; border-radius: 3px; display: none; font-size: 0.9rem; }
+    .error.show { display: block; }
+    .order-summary-box { background: var(--cream); border: 1px solid var(--stone); border-radius: 4px; padding: 1.25rem; margin: 1.25rem 0; text-align: left; }
+    .order-summary-box h3 { font-family: var(--serif); margin-bottom: 0.875rem; color: var(--ink); border-bottom: 1px solid var(--stone); padding-bottom: 0.625rem; font-size: 1.1rem; }
+    .order-summary-item { padding: 0.5rem 0; border-bottom: 1px solid var(--stone); font-size: 0.9rem; color: var(--ink-light); }
+    .order-summary-item:last-child { border-bottom: none; }
+    .contact-note { background: var(--terra-light); border-left: 3px solid var(--terracotta); padding: 0.875rem 1rem; margin: 1.25rem 0; border-radius: 0 3px 3px 0; font-size: 0.875rem; color: var(--ink-light); text-align: left; }
+    .contact-note strong { color: var(--terracotta); }
+    .no-slots-message { text-align: center; padding: 3rem; color: var(--ink-faint); font-style: italic; font-family: var(--serif); font-size: 1.1rem; }
+
+    #service-date-select { width: 100%; padding: 0.75rem 0.875rem; border: 1px solid var(--stone-dark); border-radius: 3px; font-size: 0.9rem; font-family: var(--sans); background: var(--warm-white); color: var(--ink); }
+
+    @media (max-width: 768px) {
+      .site-header h1 { font-size: 2rem; }
+      body { padding-bottom: 100px; }
+      .menu-preview { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .time-slots-grid { grid-template-columns: 1fr; }
+      .card { padding: 1.25rem; }
+      .step-divider { width: 20px; }
+      .time-navigation { flex-direction: column; gap: 0.75rem; }
+      .time-nav-button { width: 100%; padding: 0.75rem; }
+    }
+    @media (hover: none) and (pointer: coarse) {
+      .quantity-controls button { width: 38px; height: 38px; font-size: 1.2rem; }
+      .checkbox-group label { padding: 0.75rem 1rem; }
+      button, .button { min-height: 44px; }
+    }
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .time-slots-grid { grid-template-columns: repeat(2, 1fr); }
+      .menu-preview { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="site-header">
+    <h1 id="business-name">Loading...</h1>
+    <p class="subtitle" id="business-tagline">Loading...</p>
+  </div>
+
+  <div class="container">
+    <div id="error" class="error"></div>
+
+    <div class="step-indicator">
+      <div class="step active" id="step-1"><span class="step-number">1</span><span>Choose items</span></div>
+      <div class="step-divider"></div>
+      <div class="step" id="step-2"><span class="step-number">2</span><span>Customise</span></div>
+      <div class="step-divider"></div>
+      <div class="step" id="step-3"><span class="step-number">3</span><span>Your details</span></div>
+    </div>
+
+    <!-- Step 1 -->
+    <div id="selection-section">
+      <div class="card">
+        <h2>Our Menu</h2>
+        <div id="menu-notice" style="display:none;margin-bottom:1.25rem;padding:1rem 1.25rem;background:var(--terra-light);border-left:3px solid var(--terracotta);border-radius:0 4px 4px 0;font-size:0.9rem;color:var(--ink-light);line-height:1.6;white-space:pre-line;"></div>
+        <div id="menu-preview" class="menu-preview"></div>
+      </div>
+
+      <div class="card">
+        <h2>Choose Your Pickup Time</h2>
+        <div id="service-date-selector" style="display:none; margin-bottom: 1.5rem;">
+          <label style="display:block; font-weight:500; margin-bottom:0.5rem; font-size:0.875rem;">Select Service Date</label>
+          <select id="service-date-select" onchange="changeServiceDate()"></select>
+        </div>
+        <p style="color: var(--ink-light); margin-bottom: 1.25rem; font-size:0.9rem;">Select a time slot and add items below:</p>
+        <div class="time-navigation">
+          <button class="time-nav-button" id="prev-hour" onclick="changeHour(-1)">← Previous</button>
+          <div class="current-time-range" id="current-hour-range">Loading...</div>
+          <button class="time-nav-button" id="next-hour" onclick="changeHour(1)">Next →</button>
+        </div>
+        <div id="time-slots-display" class="time-slots-grid"></div>
+      </div>
+
+      <button id="next-to-mods" class="button" disabled>Next: Customise</button>
+    </div>
+
+    <!-- Step 2: Modifications -->
+    <div id="modifications-section" class="modifications-section">
+      <div class="card">
+        <h2>Customise Your Order</h2>
+        <div id="modifications-list"></div>
+      </div>
+      <div style="display: flex; gap: 1rem;">
+        <button id="back-to-selection" class="button secondary" style="width: auto; padding-left: 1.5rem; padding-right: 1.5rem;">Back</button>
+        <button id="next-to-checkout" class="button">Next: Your Details</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Checkout -->
+    <div id="checkout-section" class="modifications-section">
+      <div class="card">
+        <h2>Your Details</h2>
+        <div class="customer-form">
+          <div class="form-row">
+            <div class="form-group"><label for="name">Name *</label><input type="text" id="name" placeholder="Your name" required></div>
+            <div class="form-group"><label for="phone">Phone *</label><input type="tel" id="phone" placeholder="+44 7..." required></div>
+          </div>
+          <div class="form-group"><label for="email">Email *</label><input type="email" id="email" placeholder="you@example.com" required></div>
+          <div class="form-group"><label for="comments">Additional Instructions (Optional)</label><textarea id="comments" placeholder="Any other requests or special instructions..."></textarea></div>
+        </div>
+
+        <div class="cart-summary">
+          <h3>Your Order</h3>
+          <div id="cart-items" class="cart-items"></div>
+          <div class="cart-total">Total: £<span id="total">0.00</span></div>
+        </div>
+
+        <p style="text-align: center; color: var(--ink-faint); margin: 1rem 0; font-size: 0.875rem; font-style: italic;">
+          Please review your order carefully before submitting
+        </p>
+
+        <div style="display: flex; gap: 1rem;">
+          <button id="back-to-mods" class="button secondary" style="flex: 1;">Back</button>
+          <button id="order-button" class="button" style="flex: 2;">Confirm & Place Order</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Page -->
+  <div id="success-page" style="display: none;">
+    <div class="site-header">
+      <h1 id="success-business-name"></h1>
+      <p class="subtitle">Order confirmed</p>
+    </div>
+    <div class="container">
+      <div class="card" style="max-width: 640px; margin: 3rem auto; text-align: center; padding: 3rem 2rem;">
+        <h2 style="font-size: 2.25rem; margin-bottom: 1rem; border: none; padding: 0;">Thank you for your order</h2>
+        <div id="success-main-text" style="color: var(--ink-light); margin: 1.5rem 0; font-size: 1rem; line-height: 1.7;"></div>
+        <div id="success-order-summary" class="order-summary-box" style="margin: 2rem 0; text-align: left;"></div>
+        <div class="contact-note" style="text-align: left;">
+          <strong>Need to change something?</strong><br>
+          Please contact us as soon as possible. We'll do our best to accommodate changes before we start preparing your order.
+        </div>
+        <div style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--stone);">
+          <a href="javascript:location.reload()" style="color: var(--ink-faint); font-size: 0.875rem; text-decoration: none; border-bottom: 1px solid var(--stone-dark); padding-bottom: 1px;">Place another order</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let menu = [];
+    let slots = [];
+    let extras = [];
+    let cart = {};
+    let pizzaModifications = {};
+    let settings = {};
+    let capacityMode = 'total';
+    let currentStep = 1;
+    let currentHourIndex = 0;
+    let hourRanges = [];
+    let availableServiceDates = [];
+    let selectedServiceDate = null;
+    const earlyAccessCode = new URLSearchParams(window.location.search).get('code') || null;
+
+    function calculateModPrice(mods) {
+      if (!mods || mods.length === 0) return 0;
+      return mods.reduce((total, modName) => {
+        const extra = extras.find(e => e.name === modName && e.available);
+        return total + (extra ? extra.price : 0);
+      }, 0);
+    }
+
+    function groupSlotsByHour() {
+      const grouped = {};
+      slots.forEach(slot => {
+        const hour = parseInt(slot.time.split(':')[0]);
+        if (!grouped[hour]) grouped[hour] = [];
+        grouped[hour].push(slot);
+      });
+      hourRanges = Object.keys(grouped).sort((a, b) => a - b).map(hour => ({
+        hour: parseInt(hour),
+        label: `${hour}:00 – ${hour}:59`,
+        slots: grouped[hour]
+      }));
+      return hourRanges;
+    }
+
+    async function loadSlots() {
+      // Availability is scoped to the selected service date so overlapping
+      // services never share a slot's capacity pool.
+      const q = selectedServiceDate ? `?serviceDate=${encodeURIComponent(selectedServiceDate)}` : '';
+      const slotsRes = await fetch(`${API_URL}/slots${q}`, { cache: 'no-store' });
+      if (!slotsRes.ok) throw new Error('Failed to load slots');
+      slots = await slotsRes.json();
+      if (slots.length > 0 && slots[0].capacityMode) {
+        capacityMode = slots[0].capacityMode;
+      }
+    }
+
+    async function init() {
+      try {
+        const [menuRes, settingsRes, extrasRes] = await Promise.all([
+          fetch(`${API_URL}/menu`, { cache: 'no-store' }),
+          fetch(`${API_URL}/settings`, { cache: 'no-store' }),
+          fetch(`${API_URL}/extras`, { cache: 'no-store' })
+        ]);
+
+        if (!menuRes.ok || !settingsRes.ok || !extrasRes.ok) {
+          throw new Error('Failed to load data from server');
+        }
+
+        menu = await menuRes.json();
+        settings = await settingsRes.json();
+        extras = await extrasRes.json();
+        capacityMode = settings.capacityMode || 'total';
+
+        const businessName = settings.businessName || 'Pizza Truck no.1';
+        document.title = businessName;
+
+        document.getElementById('business-name').textContent = businessName;
+        document.getElementById('business-tagline').textContent = settings.tagline || '';
+
+        // Menu notice
+        if (settings.menuNotice) {
+          const noticeEl = document.getElementById('menu-notice');
+          noticeEl.textContent = settings.menuNotice;
+          noticeEl.style.display = 'block';
+        }
+
+        if (settings.logo) {
+          const header = document.querySelector('.site-header');
+          header.style.cssText += `
+            background-image: url('${settings.logo}');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            position: relative;
+          `;
+          // Dark overlay so text remains readable
+          header.style.setProperty('--header-overlay', 'rgba(0,0,0,0.45)');
+          const overlay = document.createElement('div');
+          overlay.style.cssText = 'position:absolute;inset:0;background:var(--header-overlay);z-index:0;';
+          header.style.position = 'relative';
+          header.insertBefore(overlay, header.firstChild);
+          // Bring text above overlay
+          document.getElementById('business-name').style.cssText = 'position:relative;z-index:1;color:#ffffff;text-shadow:0 2px 8px rgba(0,0,0,0.4);';
+          document.getElementById('business-tagline').style.cssText = 'position:relative;z-index:1;color:rgba(255,255,255,0.85);text-shadow:0 1px 4px rgba(0,0,0,0.4);';
+        }
+
+        if (!checkOrderingAvailable()) { showOrderingClosedMessage(); return; }
+
+        if (availableServiceDates.length > 1) {
+          populateServiceDateSelector();
+        } else if (availableServiceDates.length === 1) {
+          selectedServiceDate = availableServiceDates[0].serviceDate;
+        }
+
+        await loadSlots();
+        groupSlotsByHour();
+        renderMenuPreview();
+        renderCurrentHourSlots();
+        updateStepIndicator();
+      } catch (error) {
+        console.error('Init error:', error);
+        showError('Failed to load menu. Please refresh the page.');
+      }
+    }
+
+    function populateServiceDateSelector() {
+      const selector = document.getElementById('service-date-selector');
+      const select = document.getElementById('service-date-select');
+      selector.style.display = 'block';
+      select.innerHTML = availableServiceDates.map((schedule, index) => {
+        const date = new Date(schedule.serviceDate);
+        const dateStr = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+        return `<option value="${schedule.serviceDate}" ${index === 0 ? 'selected' : ''}>${dateStr}</option>`;
+      }).join('');
+      selectedServiceDate = availableServiceDates[0].serviceDate;
+    }
+
+    async function changeServiceDate() {
+      const newDate = document.getElementById('service-date-select').value;
+      if (Object.keys(cart).length > 0) {
+        if (confirm('Changing service date will clear your current selections. Continue?')) {
+          cart = {}; pizzaModifications = {};
+        } else {
+          document.getElementById('service-date-select').value = selectedServiceDate;
+          return;
+        }
+      }
+      selectedServiceDate = newDate;
+      currentHourIndex = 0;
+      await loadSlots();
+      groupSlotsByHour();
+      renderCurrentHourSlots();
+      updateNextButton();
+    }
+
+    function checkOrderingAvailable() {
+      if (!settings.serviceSchedule || settings.serviceSchedule.length === 0) {
+        availableServiceDates = [];
+        return true;
+      }
+      const now = new Date();
+      const codeValid = earlyAccessCode &&
+        settings.earlyAccessCode &&
+        earlyAccessCode.toUpperCase() === settings.earlyAccessCode.toUpperCase();
+
+      availableServiceDates = settings.serviceSchedule.filter(schedule => {
+        if (!schedule.enabled) return false;
+        const serviceDate = new Date(schedule.serviceDate);
+        serviceDate.setHours(23, 59, 59);
+        if (now > serviceDate) return false;
+
+        // Check ordersCloseAt — if set and past, orders are closed
+        if (schedule.ordersCloseAt) {
+          const closeAt = new Date(schedule.ordersCloseAt);
+          if (now > closeAt) return false;
+        }
+
+        // Early access: use earlyAccessOpenAt if code is valid and date is set
+        if (codeValid && schedule.earlyAccessOpenAt) {
+          const earlyOpen = new Date(schedule.earlyAccessOpenAt);
+          return now >= earlyOpen;
+        }
+
+        // Standard: use ordersOpenAt
+        const ordersOpenAt = new Date(schedule.ordersOpenAt);
+        return now >= ordersOpenAt;
+      }).sort((a, b) => new Date(a.serviceDate) - new Date(b.serviceDate));
+
+      return availableServiceDates.length > 0;
+    }
+
+    function showOrderingClosedMessage() {
+      const container = document.querySelector('.container');
+      let nextOpening = null;
+      const codeValid = earlyAccessCode &&
+        settings.earlyAccessCode &&
+        earlyAccessCode.toUpperCase() === settings.earlyAccessCode.toUpperCase();
+
+      if (settings.serviceSchedule && settings.serviceSchedule.length > 0) {
+        const now = new Date();
+        const futureSchedules = settings.serviceSchedule.filter(s => {
+          if (!s.enabled) return false;
+          // Use earlyAccessOpenAt if code valid, else ordersOpenAt
+          const openAt = (codeValid && s.earlyAccessOpenAt)
+            ? new Date(s.earlyAccessOpenAt)
+            : new Date(s.ordersOpenAt);
+          return openAt > now;
+        }).sort((a, b) => new Date(a.ordersOpenAt) - new Date(b.ordersOpenAt));
+        if (futureSchedules.length > 0) nextOpening = futureSchedules[0];
+      }
+
+      const openAt = nextOpening
+        ? ((codeValid && nextOpening.earlyAccessOpenAt)
+            ? new Date(nextOpening.earlyAccessOpenAt)
+            : new Date(nextOpening.ordersOpenAt))
+        : null;
+
+      let html = `<div class="card" style="text-align:center; padding: 3rem;">
+        <h2 style="font-size:2rem; margin-bottom:1rem;">Orders are currently closed</h2>
+        <p style="color: var(--ink-light); font-family: var(--serif); font-style:italic; font-size:1.1rem; margin-bottom:1.5rem;">We're not currently taking orders.</p>`;
+      if (nextOpening && openAt) {
+        const serviceDate = new Date(nextOpening.serviceDate);
+        html += `<div style="background:var(--cream); border:1px solid var(--stone); border-radius:4px; padding:1.5rem; max-width:400px; margin:0 auto; text-align:center;">
+          <p style="font-size:0.8rem; text-transform:uppercase; letter-spacing:1px; color:var(--ink-faint); margin-bottom:0.5rem;">Next service</p>
+          <p style="font-family:var(--serif); font-size:1.4rem; font-weight:600; margin-bottom:0.5rem;">${serviceDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p style="color:var(--ink-light); font-size:0.875rem;">Orders open ${openAt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} at ${openAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</p>
+        </div>`;
+      }
+      html += `<p style="color:var(--ink-faint); margin-top:2rem; font-size:0.875rem;">Check back soon.</p></div>`;
+      container.innerHTML = html;
+    }
+
+    function renderMenuPreview() {
+      const preview = document.getElementById('menu-preview');
+      preview.innerHTML = menu.filter(item => item.available).map(item => `
+        <div class="pizza-card">
+          ${item.image ? `<img src="${item.image}" alt="${item.name}" class="pizza-image">` : '<div class="pizza-image"></div>'}
+          <h3>${item.name}</h3>
+          <p class="description">${item.description}</p>
+          <span class="price">£${item.price.toFixed(2)}</span>
+        </div>
+      `).join('');
+    }
+
+    // Get how many of a specific item are in the cart for a given slot
+    function getItemCartCount(slotId, menuId) {
+      const key = `${slotId}-${menuId}`;
+      return cart[key] ? cart[key].quantity : 0;
+    }
+
+    // Check if a specific item can be added in a slot (handles both capacity modes)
+    function canAddItem(slot, menuId) {
+      if (capacityMode === 'per-item') {
+        const itemAvail = slot.itemAvailability ? slot.itemAvailability[menuId] : null;
+        if (itemAvail && itemAvail.remaining !== null) {
+          const inCart = getItemCartCount(slot.id, menuId);
+          return (itemAvail.remaining - inCart) > 0;
+        }
+        return true; // null remaining = unlimited
+      } else {
+        return getSlotTotal(slot.id) < slot.remaining;
+      }
+    }
+
+    // Get remaining for display in per-item mode
+    function getItemRemaining(slot, menuId) {
+      if (capacityMode !== 'per-item') return null;
+      const itemAvail = slot.itemAvailability ? slot.itemAvailability[menuId] : null;
+      if (!itemAvail || itemAvail.remaining === null) return null; // unlimited
+      const inCart = getItemCartCount(slot.id, menuId);
+      return Math.max(0, itemAvail.remaining - inCart);
+    }
+
+    function renderCurrentHourSlots() {
+      if (hourRanges.length === 0) {
+        document.getElementById('time-slots-display').innerHTML = '<div class="no-slots-message">No time slots available</div>';
+        document.getElementById('current-hour-range').textContent = 'No slots available';
+        document.getElementById('prev-hour').disabled = true;
+        document.getElementById('next-hour').disabled = true;
+        return;
+      }
+      const currentRange = hourRanges[currentHourIndex];
+      document.getElementById('current-hour-range').textContent = currentRange.label;
+      document.getElementById('prev-hour').disabled = currentHourIndex === 0;
+      document.getElementById('next-hour').disabled = currentHourIndex === hourRanges.length - 1;
+
+      const display = document.getElementById('time-slots-display');
+      const availableMenu = menu.filter(item => item.available);
+
+      display.innerHTML = currentRange.slots.map(slot => {
+        // In total mode, check overall slot capacity
+        // In per-item mode, slot is "full" only if ALL limited items are at 0
+        let slotIsFull = false;
+        if (capacityMode === 'total') {
+          slotIsFull = slot.remaining <= 0;
+        } else {
+          // Full if every item with a limit has 0 remaining (unlimited items always available)
+          const limitedItems = availableMenu.filter(m => {
+            const avail = slot.itemAvailability ? slot.itemAvailability[m.id] : null;
+            return avail && avail.remaining !== null;
+          });
+          slotIsFull = limitedItems.length > 0 && limitedItems.every(m => {
+            const inCart = getItemCartCount(slot.id, m.id);
+            const avail = slot.itemAvailability[m.id];
+            return (avail.remaining - inCart) <= 0;
+          });
+        }
+
+        const inCart = getSlotTotal(slot.id);
+        const displayRemaining = Math.max(0, slot.remaining - inCart);
+        const isLow = capacityMode === 'total' && displayRemaining <= 2 && displayRemaining > 0;
+
+        if (slotIsFull) {
+          return `<div class="time-slot-card full">
+            <div class="slot-time">${slot.time}</div>
+            <div class="slot-full">Fully booked</div>
+          </div>`;
+        }
+
+        const capacityLine = capacityMode === 'total'
+          ? `<div class="slot-capacity ${isLow ? 'low' : ''}">${displayRemaining} of ${slot.capacity} available</div>`
+          : `<div class="slot-capacity">Select items below</div>`;
+
+        return `<div class="time-slot-card">
+          <div class="slot-time">${slot.time}</div>
+          ${capacityLine}
+          <div class="pizza-selector">
+            ${availableMenu.map(pizza => {
+              const qty = getItemCartCount(slot.id, pizza.id);
+              const remaining = getItemRemaining(slot, pizza.id);
+              const canAdd = canAddItem(slot, pizza.id);
+              const isItemFull = remaining !== null && remaining <= 0 && qty === 0;
+
+              let availNote = '';
+              if (capacityMode === 'per-item' && remaining !== null) {
+                if (remaining === 0 && qty === 0) {
+                  availNote = `<div class="item-availability-note">Sold out this slot</div>`;
+                } else if (remaining <= 2 && remaining > 0) {
+                  availNote = `<div class="item-availability-note">${remaining} left this slot</div>`;
+                }
+              }
+
+              return `<div class="pizza-select-item${isItemFull ? ' item-unavailable' : ''}">
+                <div style="flex:1;">
+                  <div class="pizza-select-name">${pizza.name}</div>
+                  ${availNote}
+                </div>
+                <div class="pizza-select-price">£${pizza.price.toFixed(2)}</div>
+                <div class="quantity-controls">
+                  <button onclick="changeQuantity('${slot.id}', '${pizza.id}', -1)" ${qty === 0 ? 'disabled' : ''}>−</button>
+                  <span class="qty">${qty}</span>
+                  <button onclick="changeQuantity('${slot.id}', '${pizza.id}', 1)" ${!canAdd ? 'disabled' : ''}>+</button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function changeHour(delta) {
+      currentHourIndex = Math.max(0, Math.min(hourRanges.length - 1, currentHourIndex + delta));
+      renderCurrentHourSlots();
+    }
+
+    function getSlotTotal(slotId) {
+      let total = 0;
+      Object.keys(cart).forEach(key => { if (key.startsWith(slotId + '-')) total += cart[key].quantity; });
+      return total;
+    }
+
+    function changeQuantity(slotId, menuId, delta) {
+      const key = `${slotId}-${menuId}`;
+      const slot = slots.find(s => s.id === slotId);
+      const pizza = menu.find(p => p.id === menuId);
+      if (!slot || !pizza) return;
+      const current = cart[key] ? cart[key].quantity : 0;
+      const newQty = Math.max(0, current + delta);
+
+      if (delta > 0 && !canAddItem(slot, menuId)) return;
+
+      if (newQty === 0) {
+        delete cart[key];
+        Object.keys(pizzaModifications).forEach(modKey => { if (modKey.startsWith(key + '-')) delete pizzaModifications[modKey]; });
+      } else {
+        cart[key] = { quantity: newQty, slotId, menuId, slotTime: slot.time, pizzaName: pizza.name, price: pizza.price };
+      }
+      renderCurrentHourSlots();
+      updateNextButton();
+    }
+
+    function updateNextButton() {
+      document.getElementById('next-to-mods').disabled = Object.keys(cart).length === 0;
+    }
+
+    function updateStepIndicator() {
+      [1, 2, 3].forEach(step => {
+        const el = document.getElementById(`step-${step}`);
+        el.classList.remove('active', 'completed');
+        if (step < currentStep) el.classList.add('completed');
+        if (step === currentStep) el.classList.add('active');
+      });
+    }
+
+    function goToModifications() {
+      renderModifications();
+      document.getElementById('selection-section').style.display = 'none';
+      document.getElementById('modifications-section').classList.add('show');
+      document.getElementById('checkout-section').classList.remove('show');
+      currentStep = 2; updateStepIndicator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderModifications() {
+      const modList = document.getElementById('modifications-list');
+      const allAvailableExtras = extras.filter(e => e.available);
+      let html = '';
+
+      // Helper: get extras applicable to a specific menu item
+      function getExtrasForItem(menuId) {
+        return allAvailableExtras.filter(e =>
+          !e.menuItems || e.menuItems.length === 0 || e.menuItems.includes(menuId)
+        );
+      }
+
+      // Check if any item has any extras at all
+      const anyExtras = Object.keys(cart).some(key => getExtrasForItem(cart[key].menuId).length > 0);
+
+      if (!anyExtras) {
+        html = `<p style="color:var(--ink-faint); text-align:center; padding: 1rem;">No customisation options available. Click Next to continue.</p>`;
+        modList.innerHTML = html;
+        return;
+      }
+
+      Object.keys(cart).forEach(key => {
+        const item = cart[key];
+        const itemExtras = getExtrasForItem(item.menuId);
+        for (let i = 0; i < item.quantity; i++) {
+          const uniqueId = `${key}-${i}`;
+          const mods = pizzaModifications[uniqueId] || { mods: [], comments: '' };
+          const modPrice = calculateModPrice(mods.mods);
+          const totalPrice = item.price + modPrice;
+          html += `<div class="pizza-mod-item">
+            <div class="pizza-mod-header">
+              <div class="pizza-mod-title">${item.pizzaName} #${i + 1}</div>
+              <div class="pizza-mod-slot">Pickup ${item.slotTime} &middot; £${totalPrice.toFixed(2)}</div>
+            </div>
+            ${itemExtras.length > 0 ? `
+            <div class="checkbox-group">
+              ${itemExtras.map(extra => `
+                <label>
+                  <input type="checkbox" value="${extra.name}" onchange="updateModification('${uniqueId}', this)" ${mods.mods.includes(extra.name) ? 'checked' : ''}>
+                  <span>${extra.name} (+£${extra.price.toFixed(2)})</span>
+                </label>
+              `).join('')}
+            </div>` : ''}
+            <div class="form-group">
+              <label>Special instructions for this item</label>
+              <input type="text" id="comment-${uniqueId}" value="${mods.comments}" placeholder="e.g. Extra crispy, no sauce..." onchange="updatePizzaComment('${uniqueId}', this.value)">
+            </div>
+          </div>`;
+        }
+      });
+      modList.innerHTML = html || '<p style="color:var(--ink-faint)">No items selected</p>';
+    }
+
+    function updateModification(uniqueId, checkbox) {
+      if (!pizzaModifications[uniqueId]) pizzaModifications[uniqueId] = { mods: [], comments: '' };
+      if (checkbox.checked) {
+        if (!pizzaModifications[uniqueId].mods.includes(checkbox.value)) pizzaModifications[uniqueId].mods.push(checkbox.value);
+      } else {
+        pizzaModifications[uniqueId].mods = pizzaModifications[uniqueId].mods.filter(m => m !== checkbox.value);
+      }
+      renderModifications();
+    }
+
+    function updatePizzaComment(uniqueId, comment) {
+      if (!pizzaModifications[uniqueId]) pizzaModifications[uniqueId] = { mods: [], comments: '' };
+      pizzaModifications[uniqueId].comments = comment;
+    }
+
+    function goToCheckout() {
+      renderCart();
+      document.getElementById('selection-section').style.display = 'none';
+      document.getElementById('modifications-section').classList.remove('show');
+      document.getElementById('checkout-section').classList.add('show');
+      currentStep = 3; updateStepIndicator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function backToSelection() {
+      document.getElementById('selection-section').style.display = 'block';
+      document.getElementById('modifications-section').classList.remove('show');
+      document.getElementById('checkout-section').classList.remove('show');
+      currentStep = 1; updateStepIndicator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function backToModifications() {
+      document.getElementById('selection-section').style.display = 'none';
+      document.getElementById('modifications-section').classList.add('show');
+      document.getElementById('checkout-section').classList.remove('show');
+      currentStep = 2; updateStepIndicator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCart() {
+      const cartItemsDiv = document.getElementById('cart-items');
+      const totalSpan = document.getElementById('total');
+      let total = 0; let html = '';
+      const bySlot = {};
+      Object.keys(cart).forEach(key => {
+        const item = cart[key];
+        if (!bySlot[item.slotId]) bySlot[item.slotId] = [];
+        bySlot[item.slotId].push(item);
+      });
+      Object.keys(bySlot).forEach(slotId => {
+        const items = bySlot[slotId];
+        html += `<div style="margin-bottom:0.75rem;"><span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:1px;opacity:0.6;">${items[0].slotTime}</span></div>`;
+        items.forEach(item => {
+          for (let i = 0; i < item.quantity; i++) {
+            const uniqueId = `${slotId}-${item.menuId}-${i}`;
+            const mods = pizzaModifications[uniqueId];
+            const modPrice = mods ? calculateModPrice(mods.mods) : 0;
+            const pizzaPrice = item.price + modPrice;
+            total += pizzaPrice;
+            const modsText = mods && mods.mods.length > 0 ? ` (${mods.mods.join(', ')})` : '';
+            const commentText = mods && mods.comments ? ` – "${mods.comments}"` : '';
+            html += `<div class="cart-item"><div>${item.pizzaName}${modsText}${commentText}</div><div>£${pizzaPrice.toFixed(2)}</div></div>`;
+          }
+        });
+      });
+      const comments = document.getElementById('comments').value.trim();
+      if (comments && Object.keys(cart).length > 0) {
+        html += `<div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid rgba(255,255,255,0.1);font-size:0.85rem;opacity:0.7;">Note: ${comments}</div>`;
+      }
+      cartItemsDiv.innerHTML = html || '<p style="opacity:0.6">No items selected yet</p>';
+      totalSpan.textContent = total.toFixed(2);
+    }
+
+    async function placeOrder() {
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      if (!name || !email || !phone) { showError('Please enter your name, email, and phone number'); return; }
+      if (!/^\S+@\S+\.\S+$/.test(email)) { showError('Please enter a valid email address'); return; }
+
+      const ordersBySlot = {};
+      Object.keys(cart).forEach(key => {
+        const item = cart[key];
+        for (let i = 0; i < item.quantity; i++) {
+          const uniqueId = `${key}-${i}`;
+          const mods = pizzaModifications[uniqueId] || { mods: [], comments: '' };
+          if (!ordersBySlot[item.slotId]) ordersBySlot[item.slotId] = [];
+          ordersBySlot[item.slotId].push({ menuId: item.menuId, quantity: 1, modifications: mods.mods, pizzaComments: mods.comments });
+        }
+      });
+
+      const comments = document.getElementById('comments').value.trim();
+      let fullComments = comments;
+      if (selectedServiceDate) {
+        const serviceDate = new Date(selectedServiceDate);
+        const dateStr = serviceDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+        fullComments = `[Service Date: ${dateStr}] ${comments}`.trim();
+      }
+
+      try {
+        const groupId = Object.keys(ordersBySlot).length > 1 ? Date.now().toString() : null;
+        const orderPromises = Object.keys(ordersBySlot).map(slotId => {
+          return fetch(`${API_URL}/orders`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slotId, items: ordersBySlot[slotId], customer: { name, email, phone }, comments: fullComments, serviceDate: selectedServiceDate, groupId })
+          });
+        });
+        const responses = await Promise.all(orderPromises);
+        for (const response of responses) {
+          if (!response.ok) {
+            let errorMsg = 'Failed to place order';
+            try { const error = await response.json(); errorMsg = error.error || errorMsg; } catch (e) {}
+            throw new Error(errorMsg);
+          }
+        }
+        const orders = await Promise.all(responses.map(r => r.json()));
+        showSuccess(orders);
+      } catch (error) {
+        showError(error.message || 'Failed to place order. Please try again.');
+      }
+    }
+
+    function showSuccess(orders) {
+      const totalAmount = orders.reduce((sum, o) => sum + o.total, 0);
+      const slotTimes = orders.map(o => { const slot = slots.find(s => s.id === o.slotId); return slot ? slot.time : 'Unknown'; }).join(', ');
+      let serviceDateHtml = '';
+      if (selectedServiceDate) {
+        const serviceDate = new Date(selectedServiceDate);
+        const dateStr = serviceDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        serviceDateHtml = `<p><strong>Service date:</strong> ${dateStr}</p>`;
+      }
+      document.getElementById('success-main-text').innerHTML = `
+        <p>Your order <strong>#${orders[0].id.slice(-6)}</strong> has been confirmed.</p>
+        ${serviceDateHtml}
+        <p><strong>Pick up at ${slotTimes}</strong></p>
+        <p>A confirmation has been sent to ${orders[0].customer.email}</p>`;
+
+      let summaryHtml = '<h3>Order Summary</h3>';
+      orders.forEach(order => {
+        const slot = slots.find(s => s.id === order.slotId);
+        summaryHtml += `<div style="margin-bottom:0.75rem;font-size:0.8rem;text-transform:uppercase;letter-spacing:1px;color:var(--ink-faint);">${slot ? slot.time : 'Unknown'}</div>`;
+        order.items.forEach(item => {
+          const modsText = item.modifications && item.modifications.length > 0 ? ` (${item.modifications.join(', ')})` : '';
+          const commentText = item.pizzaComments ? ` – "${item.pizzaComments}"` : '';
+          summaryHtml += `<div class="order-summary-item">${item.name} x${item.quantity}${modsText}${commentText}<span style="float:right;font-weight:600;color:var(--ink);">£${item.price.toFixed(2)}</span></div>`;
+        });
+      });
+      if (orders[0].comments) {
+        summaryHtml += `<div style="margin-top:0.75rem;padding:0.75rem;background:var(--terra-light);border-radius:3px;font-size:0.875rem;color:var(--ink-light);">Note: ${orders[0].comments}</div>`;
+      }
+      summaryHtml += `<div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--stone);text-align:right;"><strong style="font-family:var(--serif);font-size:1.4rem;">Total: £${totalAmount.toFixed(2)}</strong></div>`;
+      document.getElementById('success-order-summary').innerHTML = summaryHtml;
+      document.getElementById('success-business-name').textContent = settings.businessName || 'Highland Slice';
+      if (settings.logo) {
+        const header = document.querySelector('#success-page .site-header');
+        header.style.cssText += `background-image:url('${settings.logo}');background-size:cover;background-position:center;background-repeat:no-repeat;position:relative;`;
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,0.45);z-index:0;';
+        header.insertBefore(overlay, header.firstChild);
+        document.getElementById('success-business-name').style.cssText = 'position:relative;z-index:1;color:#ffffff;text-shadow:0 2px 8px rgba(0,0,0,0.4);';
+      }
+
+      document.querySelector('.container').style.display = 'none';
+      document.querySelector('.site-header').style.display = 'none';
+      document.getElementById('success-page').style.display = 'block';
+      window.scrollTo({ top: 0 });
+    }
+
+    function showError(message) {
+      const errorDiv = document.getElementById('error');
+      errorDiv.textContent = message;
+      errorDiv.classList.add('show');
+      setTimeout(() => errorDiv.classList.remove('show'), 5000);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('next-to-mods').addEventListener('click', goToModifications);
+    document.getElementById('back-to-selection').addEventListener('click', backToSelection);
+    document.getElementById('next-to-checkout').addEventListener('click', goToCheckout);
+    document.getElementById('back-to-mods').addEventListener('click', backToModifications);
+    document.getElementById('order-button').addEventListener('click', placeOrder);
+    document.getElementById('comments').addEventListener('input', renderCart);
+
+    init();
+  </script>
+</body>
+</html>
+
       --stone-dark:    #d4ccbf;
       --ink:           #1c1917;
       --ink-light:     #57534e;
