@@ -333,8 +333,10 @@ async function syncOrderToSheets(newOrder, settings, menu, orders) {
       text: colTexts[i % 6]
     }));
 
-    // Read slots to resolve slotTime from slotId
-    const slots = readJSON(SLOTS_FILE);
+    // Resolve slotTime from the order's own per-date grid (its custom grid if this
+    // service date has one, otherwise the default template). Every order handled
+    // here shares newOrder.serviceDate, so one lookup is correct for all of them.
+    const slots = getSlotsForDate(newOrder.serviceDate);
 
     // Get all orders for this service date, sorted by slot time
     const serviceDateOrders = orders.filter(o =>
